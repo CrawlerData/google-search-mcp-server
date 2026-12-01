@@ -28,6 +28,14 @@ This is a **hosted** server run by CrawlerData. There is nothing to install or s
 | `google_local` | **query**, country, language, page | Businesses with rating, reviews, address, phone, hours, website | 1 |
 | `google_autocomplete` | **query**, country, language | Google search suggestions | 1 |
 | `crawl_page` | **url**, format (markdown/html/text), render_js, country_code, wait_for | Any public web page as markdown (default), HTML or text | 1 plain, 3 with JavaScript, 10 for hard-protected sites |
+| `get_job` | **job_id** | The result of a call that returned `"status": "running"` (same shape as the original tool's result), or `"status": "running"` while it is still in progress | Free |
+
+### Slow calls: progress and `get_job`
+
+Most calls answer in a few seconds; `google_shopping_sellers` loads the full product page and often takes 60-110 seconds, longer than many MCP clients wait. So:
+
+- The server streams `notifications/progress` every 10 seconds while a call runs ("fetching (30 s)"), when the client sends a `progressToken`. Clients that reset their timeout on progress keep waiting.
+- A call still running after about 50 seconds returns a normal result `{"job_id": "...", "status": "running", "poll_with": "get_job", "hint": "..."}`. The request keeps running on the server. Call `get_job` with the `job_id` a few seconds later to get the result. The request is billed once, by the original call; `get_job` never charges, however often you call it.
 
 `country` is one of 31 codes (us, gb, ca, au, de, fr, nl, it, es, pt, be, at, ch, se, no, dk, fi, ie, pl, cz, il, ae, in, jp, kr, sg, mx, br, nz, za, tr). `initialize` and `tools/list` are free.
 
@@ -215,7 +223,7 @@ Each tool call is one API request and costs the same as the REST API: 1 credit, 
 | Claude Desktop doesn't show the tools | Fully restart Claude Desktop after editing the config, and check that `node` and `npx` run in a terminal (Node 18+). |
 | `402` / out of credits | Buy a credit pack in the [dashboard](https://app.crawlerdata.com). |
 | `429` / rate limited | 100 requests per minute and 20 per second per key. Wait a moment and retry. |
-| A sellers call times out | `google_shopping_sellers` loads the full product page and can take 30-120 seconds. Raise the client's tool timeout if it has one, or use `google_shopping_product` when you don't need every seller. |
+| A sellers call times out | `google_shopping_sellers` loads the full product page and can take 30-120 seconds. After about 50 seconds the call returns `"status": "running"` with a `job_id`; call `get_job` with it to get the result (free). Or use `google_shopping_product` when you don't need every seller. |
 
 ## Links
 
